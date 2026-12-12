@@ -249,12 +249,12 @@ registerForm.addEventListener("submit", async event => {
     button.textContent = "CREATING ACCOUNT...";
     showAuthMessage("Creating your digital identity...");
     try {
-        await apiRequest("/api/auth/register", {
+        const result = await apiRequest("/api/auth/register", {
             method: "POST",
             body: JSON.stringify({ username: formData.get("username"), email: formData.get("email"), password: formData.get("password") })
         });
-        showAuthMessage("Account created. Opening your profile...");
-        window.location.replace("/");
+        showAuthMessage(result.message || "Account created. Check your email to verify it before logging in.");
+        registerForm.reset();
     } catch (error) {
         showAuthMessage(error.message, true);
     } finally {

@@ -4,7 +4,8 @@ const { pool } = require("../config/database");
 const adminConfig = require("../config.json").admin;
 const {
     requireAuth,
-    requireAdmin
+    requireAdmin,
+    requireOwner
 } = require("../middleware/auth");
 
 const router = express.Router();
@@ -20,6 +21,24 @@ const PROFILE_RANKS = [
 ];
 
 router.use(requireAuth, requireAdmin);
+
+async function writeAudit(req, action, targetUserId, details = {}) {
+    await pool.query(
+        `INSERT INTO admin_audit_log (actor_user_id, actor_username, action, target_user_id, details)
+         VALUES ($1, $2, $3, $4, $5::jsonb)`,
+        [req.user.id, req.user.username, action, targetUserId || null, JSON.stringify(details)]
+    );
+}
+
+router.get("/audit", requireOwner, async (req, res, next) => {
+    try {
+        const result = await pool.query(
+            `SELECT id, actor_username, action, target_user_id, details, created_at
+             FROM admin_audit_log ORDER BY created_at DESC LIMIT 100`
+        );
+        res.json({ success: true, entries: result.rows });
+    } catch (error) { next(error); }
+});
 
 router.get("/configuration", (req, res) => {
     res.json({
@@ -78,7 +97,7 @@ router.get("/users", async (req, res, next) => {
 });
 
 // CHANGE USER ACCOUNT STATUS
-router.patch("/users/:id/status", async (req, res, next) => {
+router.patch("/users/:id/status", requireOwner, async (req, res, next) => {
     try {
         const userId = Number(req.params.id);
         const isActive = req.body.isActive;
@@ -115,6 +134,7 @@ router.patch("/users/:id/status", async (req, res, next) => {
             });
         }
 
+        await writeAudit(req, 'member.status.changed', userId, { isActive });
         res.json({
             success: true,
             user: result.rows[0]
@@ -126,7 +146,7 @@ router.patch("/users/:id/status", async (req, res, next) => {
 });
 
 // CHANGE USER ROLE
-router.patch("/users/:id/role", async (req, res, next) => {
+router.patch("/users/:id/role", requireOwner, async (req, res, next) => {
     try {
         const userId = Number(req.params.id);
         const role = req.body.role;
@@ -163,6 +183,7 @@ router.patch("/users/:id/role", async (req, res, next) => {
             });
         }
 
+        await writeAudit(req, 'member.role.changed', userId, { role });
         res.json({
             success: true,
             user: result.rows[0]
@@ -173,7 +194,7 @@ router.patch("/users/:id/role", async (req, res, next) => {
     }
 });
 
-router.patch("/users/:id/rank", async (req, res, next) => {
+router.patch("/users/:id/rank", requireOwner, async (req, res, next) => {
     const userId = Number(req.params.id);
     const rank = req.body.rank;
     if (!Number.isSafeInteger(userId) || userId <= 0 || !PROFILE_RANKS.includes(rank)) {
@@ -192,6 +213,7 @@ router.patch("/users/:id/rank", async (req, res, next) => {
             [rank, userId]
         );
         if (!result.rows.length) return res.status(404).json({ error: "User profile not found." });
+        await writeAudit(req, 'member.rank.changed', userId, { rank });
         res.json({ success: true, rank: result.rows[0].rank_title });
     } catch (error) {
         next(error);

@@ -3,23 +3,30 @@
     "accessRole": "admin",
     "ownerRole": "platform owner",
     "accessRules": [
-      "Admin role is required for every admin API and control-center feature.",
-      "Admins can activate or disable member accounts, assign member/admin roles, and update community ranks.",
-      "The platform owner account cannot be disabled or have its platform role changed.",
-      "The Platform Owner community rank can only be assigned to the founder account."
+      "Every admin API requires an authenticated admin account.",
+      "Only the Platform Owner can assign or revoke admin roles, change account status, or assign community ranks.",
+      "Admins may review skill-test and community-challenge submissions.",
+      "The Platform Owner identity is unique and cannot be disabled or demoted from the control center.",
+      "Community ranks and achievements never grant privileged platform permissions."
     ],
     "modules": [
       {
         "title": "Platform analytics",
-        "description": "Review member growth, engagement, events, challenges, and outstanding work.",
+        "description": "Review member growth, conversations, events, challenges, and outstanding work.",
         "href": "#analyticsHeading",
         "label": "Live metrics"
       },
       {
         "title": "Member access",
-        "description": "Search members and manage account status, assigned role, and community rank.",
+        "description": "The Platform Owner can manage member status, platform roles, and community ranks.",
         "href": "#membersHeading",
-        "label": "Access control"
+        "label": "Owner access control"
+      },
+      {
+        "title": "Security audit log",
+        "description": "Review recent privileged changes and account-management actions.",
+        "href": "#auditHeading",
+        "label": "Accountability"
       },
       {
         "title": "Skill test reviews",
@@ -35,8 +42,9 @@
       }
     ],
     "updates": [
-      "Member search and live platform metrics are available in this console.",
-      "Keep bootstrap credentials in deployment environment variables; never add secrets to this file."
+      "Bootstrap credentials are consumed once and never reset on ordinary restarts.",
+      "New registrations require email verification when SMTP is configured.",
+      "Use the account security page to reset passwords and revoke sessions."
     ]
   }
 }

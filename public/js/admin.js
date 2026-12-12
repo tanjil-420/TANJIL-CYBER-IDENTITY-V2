@@ -17,6 +17,7 @@
   };
   const ranks = ['BEGINNER', 'SKILL EXPLORER', 'SKILL BUILDER', 'VERIFIED CREATOR', 'COMMUNITY MENTOR', 'MODERATOR', 'OPERATOR', 'PLATFORM OWNER'];
   let allUsers = [];
+  let ownerAccess = false;
 
   function safeHref(value) {
     const href = String(value ?? '');
@@ -75,11 +76,11 @@
     body.innerHTML = users.map(user => `<tr data-user-id="${esc(user.id)}">
       <td><strong>@${esc(user.username)}${user.is_platform_owner ? ' ✦ FOUNDER' : ''}</strong><small>MEMBER #${esc(user.id)}</small></td>
       <td>${esc(user.email)}</td>
-      <td><select class="role-select" aria-label="Role for ${esc(user.username)}"${user.is_platform_owner ? ' disabled' : ''}><option value="user"${user.role === 'user' ? ' selected' : ''}>Member</option><option value="admin"${user.role === 'admin' ? ' selected' : ''}>Admin</option></select></td>
-      <td><select class="rank-select" aria-label="Rank for ${esc(user.username)}">${ranks.map(rank => `<option value="${rank}"${(user.rank_title || 'BEGINNER') === rank ? ' selected' : ''}>${rank}</option>`).join('')}</select></td>
+      <td><select class="role-select" aria-label="Role for ${esc(user.username)}"${(!ownerAccess || user.is_platform_owner) ? ' disabled' : ''}><option value="user"${user.role === 'user' ? ' selected' : ''}>Member</option><option value="admin"${user.role === 'admin' ? ' selected' : ''}>Admin</option></select></td>
+      <td><select class="rank-select" aria-label="Rank for ${esc(user.username)}"${!ownerAccess ? ' disabled' : ''}>${ranks.map(rank => `<option value="${rank}"${(user.rank_title || 'BEGINNER') === rank ? ' selected' : ''}>${rank}</option>`).join('')}</select></td>
       <td><span class="member-status ${user.is_active ? 'active' : 'inactive'}">${user.is_active ? 'ACTIVE' : 'DISABLED'}</span></td>
       <td>${esc(new Date(user.created_at).toLocaleDateString())}</td>
-      <td><button class="user-action" type="button" data-action="role"${user.is_platform_owner ? ' disabled' : ''}>SAVE ROLE</button><button class="user-action" type="button" data-action="rank">SAVE RANK</button><button class="user-action ${user.is_active ? 'danger' : ''}" type="button" data-action="status"${user.is_platform_owner ? ' disabled' : ''}>${user.is_active ? 'DISABLE' : 'ENABLE'}</button></td>
+      <td>${ownerAccess ? `<button class="user-action" type="button" data-action="role"${user.is_platform_owner ? ' disabled' : ''}>SAVE ROLE</button><button class="user-action" type="button" data-action="rank">SAVE RANK</button><button class="user-action ${user.is_active ? 'danger' : ''}" type="button" data-action="status"${user.is_platform_owner ? ' disabled' : ''}>${user.is_active ? 'DISABLE' : 'ENABLE'}</button>` : '<span class="admin-loading">OWNER ONLY</span>'}</td>
     </tr>`).join('') + '<tr id="adminNoMatches" hidden><td colspan="7" class="admin-loading">No members match this search.</td></tr>';
     filterUsers($('memberSearch').value);
   }
@@ -111,8 +112,9 @@
         window.location.replace('/dashboard.html');
         return;
       }
-      $('adminEyebrow').textContent = current.user.isFounder ? 'PLATFORM OWNER' : 'PLATFORM ADMIN';
-      $('adminAccessStatus').textContent = current.user.isFounder ? 'Owner access verified' : 'Admin access verified';
+      ownerAccess = current.user.isFounder === true;
+      $('adminEyebrow').textContent = ownerAccess ? 'PLATFORM OWNER' : 'PLATFORM ADMIN';
+      $('adminAccessStatus').textContent = ownerAccess ? 'Owner access verified' : 'Admin access verified';
       const [configuration, stats, users] = await Promise.all([
         api('/api/admin/configuration'),
         api('/api/admin/stats'),
@@ -121,6 +123,14 @@
       renderConfiguration(configuration.configuration || {});
       renderStats(stats.stats || {});
       renderUsers(users.users || []);
+      if (ownerAccess) {
+        $('auditSection').hidden = false;
+        const audit = await api('/api/admin/audit');
+        $('adminAudit').innerHTML = (audit.entries || []).map(entry => `<tr><td>${esc(entry.actor_username || 'System')}</td><td>${esc(entry.action)}</td><td>${esc(entry.target_user_id || '—')}</td><td>${esc(JSON.stringify(entry.details || {}))}</td><td>${esc(new Date(entry.created_at).toLocaleString())}</td></tr>`).join('') || '<tr><td colspan="5" class="admin-loading">No audit events yet.</td></tr>';
+      } else {
+        $('auditSection').hidden = true;
+        $('adminEyebrow').textContent = 'PLATFORM ADMIN';
+      }
     } catch (error) {
       feedback(error.message, true);
       if (/login|authentication/i.test(error.message)) window.location.replace('/');

@@ -285,6 +285,12 @@ router.patch("/admin/submissions/:id", requireAdmin, async (req, res, next) => {
         [enrollmentId]
       );
     }
+    await client.query(
+      `INSERT INTO notifications (user_id, notification_type, title, body, href)
+       SELECT user_id, 'skill-review', $2, $3, '/skill-test.html'
+       FROM skill_test_enrollments WHERE id = $1`,
+      [enrollmentId, status === 'approved' ? 'Skill task approved' : 'Revision requested', note || (status === 'approved' ? 'Your submitted task was approved.' : 'Please review the feedback and submit an update.')]
+    );
     if (count.rows[0].approved === 7) {
       await client.query("UPDATE skill_test_enrollments SET status = 'completed', completed_at = COALESCE(completed_at, NOW()), rank_title = 'SKILL GRADUATE' WHERE id = $1", [enrollmentId]);
       await client.query(

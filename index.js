@@ -22,6 +22,8 @@ const siteRoutes = require("./routes/site");
 const dashboardRoutes = require("./routes/dashboard");
 const skillTestRoutes = require("./routes/skill-test");
 const challengeRoutes = require("./routes/challenges");
+const notificationRoutes = require("./routes/notifications");
+const leaderboardRoutes = require("./routes/leaderboard");
 
 const app = express();
 const server = http.createServer(app);
@@ -29,8 +31,11 @@ const server = http.createServer(app);
 const PORT = process.env.PORT || 3000;
 const isProduction = process.env.NODE_ENV === "production";
 
-if (!process.env.SESSION_SECRET?.trim()) {
-    throw new Error("SESSION_SECRET is missing. Configure it in the Render Environment settings.");
+if (!process.env.SESSION_SECRET?.trim() || process.env.SESSION_SECRET.trim().length < 32) {
+    throw new Error("SESSION_SECRET is missing or too short. Configure a random secret of at least 32 characters.");
+}
+if (isProduction && !process.env.APP_URL?.startsWith('https://')) {
+    throw new Error("APP_URL must be the public HTTPS website URL in production.");
 }
 
 if (!process.env.DATABASE_URL?.trim()) {
@@ -115,6 +120,10 @@ const authLimiter = rateLimit({
 
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
+app.use("/api/auth/verify-email", authLimiter);
+app.use("/api/auth/resend-verification", authLimiter);
+app.use("/api/auth/password-reset/request", authLimiter);
+app.use("/api/auth/password-reset/complete", authLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/qr", qrRoutes);
@@ -124,6 +133,8 @@ app.use("/api/site", siteRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/skill-test", skillTestRoutes);
 app.use("/api/challenges", challengeRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/leaderboard", leaderboardRoutes);
 
 app.get("/api/health", async (req, res) => {
     try {
@@ -144,6 +155,11 @@ app.get("/api/health", async (req, res) => {
                 to_regclass('public.user_achievements') IS NOT NULL AS user_achievements,
                 to_regclass('public.challenges') IS NOT NULL AS challenges,
                 to_regclass('public.challenge_submissions') IS NOT NULL AS challenge_submissions,
+                to_regclass('public.account_tokens') IS NOT NULL AS account_tokens,
+                to_regclass('public.auth_login_attempts') IS NOT NULL AS auth_login_attempts,
+                to_regclass('public.admin_audit_log') IS NOT NULL AS admin_audit_log,
+                to_regclass('public.platform_settings') IS NOT NULL AS platform_settings,
+                to_regclass('public.notifications') IS NOT NULL AS notifications,
                 EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_platform_owner') AS platform_owner_column,
                 EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'rank_title') AS profile_rank_column,
                 EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'reply_to_id') AS message_replies
@@ -202,39 +218,70 @@ async function bootstrapAdmin() {
     if (!/^[a-z0-9]+(?:[._][a-z0-9]+)*$/.test(username)) {
         throw new Error("ADMIN_USERNAME contains invalid characters.");
     }
+
+    const flag = await pool.query(
+        "SELECT setting_value FROM platform_settings WHERE setting_key = 'owner_bootstrap_complete'"
+    );
+    const alreadyBootstrapped = flag.rows[0]?.setting_value === 'true';
     const existing = await pool.query("SELECT id FROM users WHERE username = $1", [username]);
+
     if (!existing.rows.length) {
+        if (alreadyBootstrapped) {
+            throw new Error("The configured ADMIN_USERNAME does not exist, and owner bootstrap is already complete. Refusing to create or transfer owner access automatically.");
+        }
         const email = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            throw new Error("Admin account not found. Set ADMIN_EMAIL once to create it, or register this username first.");
+            throw new Error("Owner account not found. Set ADMIN_EMAIL once to create it, and provide ADMIN_PASSWORD.");
         }
         if (password.length < 12 || password.length > 72) {
-            throw new Error("ADMIN_PASSWORD must contain at least 12 characters.");
+            throw new Error("First-time ADMIN_PASSWORD must contain at least 12 characters.");
         }
         const bcrypt = require("bcryptjs");
         const hash = await bcrypt.hash(password, 12);
         const created = await pool.query(
-            "INSERT INTO users (username, email, password_hash, role) VALUES ($1, $2, $3, 'admin') RETURNING id",
+            `INSERT INTO users (username, email, password_hash, role, is_platform_owner, email_verified, email_verified_at)
+             VALUES ($1, $2, $3, 'admin', FALSE, TRUE, NOW()) RETURNING id`,
             [username, email, hash]
         );
-        await pool.query("INSERT INTO profiles (user_id, display_name) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING", [created.rows[0].id, username]);
-        console.log(`Admin account created: @${username}`);
-    } else if (password) {
-        if (password.length < 12 || password.length > 72) throw new Error("ADMIN_PASSWORD must contain at least 12 characters.");
-        const bcrypt = require("bcryptjs");
-        const hash = await bcrypt.hash(password, 12);
-        await pool.query("UPDATE users SET role = 'admin', password_hash = $1, updated_at = NOW() WHERE username = $2", [hash, username]);
-        console.log(`Admin account promoted and password initialized: @${username}`);
+        await pool.query(
+            "INSERT INTO profiles (user_id, display_name) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING",
+            [created.rows[0].id, username]
+        );
+        console.log(`Platform Owner account created: @${username}`);
     } else {
-        await pool.query("UPDATE users SET role = 'admin', updated_at = NOW() WHERE username = $1", [username]);
-        console.log(`Admin role verified: @${username}`);
+        if (!alreadyBootstrapped && password) {
+            if (password.length < 12 || password.length > 72) {
+                throw new Error("First-time ADMIN_PASSWORD must contain at least 12 characters.");
+            }
+            const bcrypt = require("bcryptjs");
+            const hash = await bcrypt.hash(password, 12);
+            await pool.query(
+                `UPDATE users SET role = 'admin', password_hash = $1,
+                 email_verified = TRUE, email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
+                 WHERE username = $2`, [hash, username]
+            );
+            console.log(`Platform Owner initialized: @${username}`);
+        } else {
+            await pool.query(
+                `UPDATE users SET role = 'admin', email_verified = TRUE,
+                 email_verified_at = COALESCE(email_verified_at, NOW()), updated_at = NOW()
+                 WHERE username = $1`, [username]
+            );
+            console.log(`Platform Owner account verified: @${username}`);
+        }
     }
 
     const client = await pool.connect();
     try {
         await client.query("BEGIN");
         await client.query("UPDATE users SET is_platform_owner = FALSE WHERE is_platform_owner = TRUE");
-        await client.query("UPDATE users SET role = 'admin', is_platform_owner = TRUE, updated_at = NOW() WHERE username = $1", [username]);
+        await client.query("UPDATE users SET role = 'admin', is_platform_owner = TRUE WHERE username = $1", [username]);
+        await client.query("UPDATE profiles SET rank_title = 'PLATFORM OWNER', updated_at = NOW() WHERE user_id = (SELECT id FROM users WHERE username = $1)", [username]);
+        await client.query(
+            `INSERT INTO platform_settings (setting_key, setting_value, updated_at)
+             VALUES ('owner_bootstrap_complete', 'true', NOW())
+             ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = NOW()`
+        );
         await client.query("COMMIT");
     } catch (error) {
         await client.query("ROLLBACK").catch(() => {});
@@ -243,7 +290,6 @@ async function bootstrapAdmin() {
         client.release();
     }
 }
-
 async function startServer() {
     try {
         await pool.query("SELECT 1");

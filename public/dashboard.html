@@ -46,6 +46,8 @@
             <span>💬</span> Messenger
             <span class="nav-count" id="messageBadge">0</span>
         </a>
+        <a href="/notifications.html" class="side-link"><span>♧</span> Notifications</a>
+        <a href="/leaderboard.html" class="side-link"><span>🏆</span> Leaderboard</a>
 
         <a href="/skill-test.html" class="side-link">
             <span>⚑</span> 7-Day Skill Test
@@ -301,6 +303,17 @@
                     <strong id="accountCreated">Loading...</strong>
                 </div>
 
+            </div>
+
+            <div class="security-tools" aria-labelledby="securityToolsTitle">
+                <div><span class="dashboard-eyebrow">ACCOUNT PROTECTION</span><h3 id="securityToolsTitle">Security controls</h3><p>Change your password or sign out other active sessions.</p></div>
+                <form id="changePasswordForm" class="security-password-form">
+                    <label for="currentPassword">Current password</label><input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required>
+                    <label for="newPassword">New password (6–72 characters)</label><input id="newPassword" name="newPassword" type="password" minlength="6" maxlength="72" autocomplete="new-password" required>
+                    <button type="submit" class="dashboard-button">CHANGE PASSWORD</button>
+                </form>
+                <button type="button" class="dashboard-button secondary" id="revokeSessions">SIGN OUT OTHER SESSIONS</button>
+                <p id="securityFeedback" class="dashboard-feedback" role="status" aria-live="polite"></p>
             </div>
 
         </section>

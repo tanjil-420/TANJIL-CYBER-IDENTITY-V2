@@ -2,7 +2,7 @@
   "name": "tanjil-cyber-identity",
   "version": "2.5.0",
   "private": true,
-  "description": "TANJIL Cyber Identity - Skill-Based Community Platform",
+  "description": "TANJIL Cyber Identity - Professional skill community, portfolio and real-time messenger",
   "main": "index.js",
   "engines": {
     "node": ">=20 <27"
@@ -21,7 +21,8 @@
     "helmet": "^8.1.0",
     "pg": "^8.16.3",
     "qrcode": "^1.5.4",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "nodemailer": "^10.6.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"

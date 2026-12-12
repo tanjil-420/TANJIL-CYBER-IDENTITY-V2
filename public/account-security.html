@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b14">
+  <title>Account Security | TANJIL.EXE</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/css/account-security.css">
+  <script src="/js/theme.js" defer></script>
+  <script src="/js/account-security.js" defer></script>
+</head>
+<body class="security-page">
+  <div class="background-grid" aria-hidden="true"></div>
+  <header class="security-header"><a class="logo" href="/">TANJIL<span>.EXE</span></a><nav><a href="/">Home</a><a href="/dashboard.html">Dashboard</a></nav></header>
+  <main class="security-wrap">
+    <section class="security-card">
+      <div class="security-symbol">✦</div>
+      <span class="security-eyebrow">IDENTITY PROTECTION CENTER</span>
+      <h1>ACCOUNT <span>SECURITY</span></h1>
+      <p class="security-intro">Verify your email, recover account access, or request a fresh verification link.</p>
+      <div id="securityStatus" class="security-status" role="status" aria-live="polite">Select an action below.</div>
+      <section id="verifyPanel" hidden><h2>Verify your email</h2><p>Your one-time verification link is ready to process.</p><button id="verifyButton" class="btn-primary" type="button">VERIFY EMAIL</button></section>
+      <section id="resendPanel"><h2>Resend verification</h2><form id="resendForm"><label for="resendEmail">Account email</label><input id="resendEmail" type="email" required autocomplete="email" placeholder="you@example.com"><button class="btn-primary" type="submit">SEND VERIFICATION LINK</button></form></section>
+      <section id="requestPanel"><h2>Forgot your password?</h2><form id="requestForm"><label for="resetEmail">Account email</label><input id="resetEmail" type="email" required autocomplete="email" placeholder="you@example.com"><button class="btn-secondary" type="submit">SEND RESET LINK</button></form></section>
+      <section id="completePanel" hidden><h2>Choose a new password</h2><form id="completeForm"><label for="newPassword">New password</label><input id="newPassword" type="password" minlength="6" maxlength="72" required autocomplete="new-password"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" minlength="6" maxlength="72" required autocomplete="new-password"><button class="btn-primary" type="submit">UPDATE PASSWORD</button></form></section>
+      <a class="security-back" href="/">← Return to TANJIL.EXE</a>
+    </section>
+  </main>
+</body>
+</html>

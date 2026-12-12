@@ -54,7 +54,14 @@ async function requireAdmin(req, res, next) {
     }
 }
 
+async function requireOwner(req, res, next) {
+    if (!req.user) return res.status(401).json({ error: 'Authentication required.' });
+    if (req.user.is_platform_owner !== true) return res.status(403).json({ error: 'Platform Owner permission required.' });
+    return next();
+}
+
 module.exports = {
     requireAuth,
-    requireAdmin
+    requireAdmin,
+    requireOwner
 };

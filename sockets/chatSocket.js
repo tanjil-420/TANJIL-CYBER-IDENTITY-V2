@@ -1,5 +1,6 @@
 
 const { pool } = require("../config/database");
+const { createNotification } = require("../utils/notifications");
 
 const REACTION_EMOJIS = new Set(["👍", "❤️", "😂", "🎉", "🔥", "👏"]);
 const onlineUsers = new Map();
@@ -194,6 +195,20 @@ function attachChatSocket(io) {
                     "chat:new",
                     message
                 );
+
+                const recipientRows = await pool.query(
+                    "SELECT user_id FROM conversation_members WHERE conversation_id = $1 AND user_id <> $2",
+                    [conversationId, userId]
+                );
+                const preview = content.length > 110 ? `${content.slice(0, 107)}…` : content;
+                await Promise.all(recipientRows.rows.map(row => createNotification({
+                    userId: row.user_id,
+                    type: "message",
+                    title: `New message from @${socket.user.username}`,
+                    body: preview,
+                    href: `/messenger.html?conversation=${conversationId}`,
+                    io
+                }).catch(error => console.error("MESSAGE NOTIFICATION FAILED:", error.message))));
 
                 if (typeof callback === "function") {
                     callback({

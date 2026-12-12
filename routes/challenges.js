@@ -168,6 +168,12 @@ router.patch("/admin/submissions/:id", requireAdmin, async (req, res, next) => {
                 );
             }
         }
+        await client.query(
+            `INSERT INTO notifications (user_id, notification_type, title, body, href)
+             SELECT user_id, 'challenge-review', $2, $3, '/challenges.html'
+             FROM challenge_submissions WHERE id = $1`,
+            [id, status === 'approved' ? 'Challenge submission approved' : 'Revision requested', reviewerNote || (status === 'approved' ? 'Your community project was approved.' : 'Please update your project using the review feedback.')]
+        );
         await client.query("COMMIT");
         res.json({ success: true, status, approvedCount });
     } catch (error) {

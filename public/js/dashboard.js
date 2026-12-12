@@ -258,3 +258,31 @@ setText(
 
 // INITIALIZE
 loadDashboard();
+
+
+// SECURITY CONTROLS
+$("changePasswordForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const feedback = $("securityFeedback");
+    const button = form.querySelector('button[type="submit"]');
+    const currentPassword = $("currentPassword").value;
+    const newPassword = $("newPassword").value;
+    button.disabled = true;
+    try {
+        const result = await request("/api/auth/change-password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
+        feedback.textContent = result.message || "Password updated.";
+        form.reset();
+    } catch (error) { feedback.textContent = error.message; }
+    finally { button.disabled = false; }
+});
+
+$("revokeSessions")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+        const result = await request("/api/auth/sessions/revoke-others", { method: "POST" });
+        $("securityFeedback").textContent = `${result.revokedSessions || 0} other session(s) signed out.`;
+    } catch (error) { $("securityFeedback").textContent = error.message; }
+    finally { button.disabled = false; }
+});

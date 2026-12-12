@@ -57,6 +57,7 @@
       ['/','⌂','Home'],
       ['/messenger.html','✉','Chat'],
       ['/challenges.html','⚑','Events'],
+      ['/notifications.html','♧','Alerts'],
       ['/profile.html','◉','Profile']
     ];
     nav.innerHTML = links.map(([href, icon, label]) => {

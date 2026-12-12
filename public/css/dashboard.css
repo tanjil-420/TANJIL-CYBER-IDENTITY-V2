@@ -812,3 +812,5 @@
 .avatar-crop-actions button+button{border-color:var(--border);background:transparent;color:var(--muted)}
 .avatar-crop-controls small{color:var(--muted);font-size:.62rem;line-height:1.5}
 @media(max-width:650px){.profile-page-nav{gap:5px}.profile-page-nav a{padding:7px;font-size:.54rem}.avatar-crop-editor{grid-template-columns:1fr}.avatar-crop-preview-wrap canvas{width:150px;height:150px}}
+
+.security-tools{margin-top:22px;padding:22px;border:1px solid var(--border);border-radius:15px;background:var(--panel)}.security-tools h3{margin:4px 0;color:var(--text)}.security-tools p{color:var(--muted);font-size:.82rem}.security-password-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;max-width:720px;margin:16px 0}.security-password-form label{font-size:.72rem;color:var(--muted)}.security-password-form input{width:100%;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}.security-password-form button{grid-column:1/-1;justify-self:start}.security-tools>.dashboard-button{margin-top:8px}@media(max-width:600px){.security-password-form{grid-template-columns:1fr}}
