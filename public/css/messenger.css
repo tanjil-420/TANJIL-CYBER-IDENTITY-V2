@@ -771,3 +771,19 @@
 .message-bubble-wrap{min-width:0;max-width:100%}
 @media(max-width:1050px){.messenger-top-title{display:none}.messenger-topbar{gap:10px}.messenger-page-nav{gap:5px}.messenger-page-nav a{padding:7px 8px;font-size:.54rem}}
 @media(max-width:650px){.messenger-topbar{height:auto;min-height:65px;padding:8px 10px;flex-wrap:wrap;gap:6px}.messenger-logo{font-size:.82rem}.messenger-page-nav{order:3;width:100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding:2px 0 5px}.messenger-page-nav a{font-size:.52rem;padding:7px 9px}.messenger-top-actions{margin-left:auto}.messenger-layout{height:calc(100dvh - 162px)}.chat-footer-nav{gap:4px}.chat-footer-nav a{font-size:.46rem;padding:5px}.chat-sidebar-footer{gap:6px;padding:10px}.chat-current-user{min-width:0}.chat-current-user strong{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+
+/* V2.6 message management and attachments */
+.message-hover-tools{position:absolute;right:4px;top:-13px;display:flex;align-items:center;gap:5px;opacity:0;transform:translateY(4px);transition:.18s;z-index:3}
+.message-bubble-wrap{position:relative}
+.message-row:hover .message-hover-tools,.message-row:focus-within .message-hover-tools{opacity:1;transform:none}
+.message-manage{border:1px solid var(--border);background:var(--panel);color:var(--muted);border-radius:7px;padding:4px 7px;font-size:.55rem;font-weight:900;letter-spacing:.08em}
+.message-manage:hover{color:var(--cyan);border-color:var(--cyan)}.message-manage.danger:hover{color:#fb7185;border-color:#fb7185}
+.message-content.is-deleted{color:var(--muted);font-style:italic}
+.message-attachment-image{display:block;max-width:min(360px,70vw);margin-top:9px;border-radius:12px;overflow:hidden;border:1px solid var(--border)}
+.message-attachment-image img{display:block;max-width:100%;max-height:280px;object-fit:contain}
+.message-audio{display:block;width:min(300px,65vw);margin-top:10px}
+.message-file-link{display:inline-flex;margin-top:9px;padding:9px 12px;border:1px solid var(--border);border-radius:9px;color:var(--cyan);font-size:.76rem}
+#attachMessageButton{width:42px;min-width:42px;border:1px solid var(--border);background:var(--panel);color:var(--cyan);border-radius:12px;font-size:1.35rem}
+.attachment-preview{padding:8px 14px;color:var(--cyan);font-size:.68rem;border-top:1px solid var(--border);background:var(--panel)}
+@media(max-width:760px){.message-hover-tools{opacity:1;transform:none;position:static;justify-content:flex-end;margin:0 0 4px}.message-manage{font-size:.52rem}}

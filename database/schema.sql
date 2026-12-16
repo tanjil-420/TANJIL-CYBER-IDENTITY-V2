@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_platform_owner BOOLEAN NOT NULL DEFAULT FALSE;
--- Legacy accounts created before V2.5 remain usable; new registrations must verify their email.
+-- Legacy accounts created before V2.6 remain usable; new registrations must verify their email.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
 UPDATE users
@@ -239,3 +239,46 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, is_read, created_at DESC);
+
+
+-- V2.6: private account security, granular privacy, and richer Messenger.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS show_online_status BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS allow_messages_from VARCHAR(12) NOT NULL DEFAULT 'everyone';
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS banner_url TEXT;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_data TEXT;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_name VARCHAR(180);
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_mime VARCHAR(80);
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_size INTEGER;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS pinned_by BIGINT REFERENCES users(id) ON DELETE SET NULL;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='profiles_allow_messages_from_check') THEN
+    ALTER TABLE profiles ADD CONSTRAINT profiles_allow_messages_from_check CHECK (allow_messages_from IN ('everyone','members','nobody'));
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_messages_deleted ON messages(conversation_id, deleted_at);
+CREATE INDEX IF NOT EXISTS idx_profiles_message_privacy ON profiles(allow_messages_from);
+
+CREATE TABLE IF NOT EXISTS totp_recovery_codes (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash CHAR(64) NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_totp_recovery_user ON totp_recovery_codes(user_id, used_at);
+
+CREATE TABLE IF NOT EXISTS account_security_events (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_type VARCHAR(60) NOT NULL,
+  ip_hash CHAR(64),
+  user_agent VARCHAR(300),
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_account_security_events_user ON account_security_events(user_id, created_at DESC);

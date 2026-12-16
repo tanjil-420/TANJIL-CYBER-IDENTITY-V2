@@ -22,6 +22,12 @@ router.get("/users", async (req, res, next) => {
             `SELECT u.id, u.username, p.avatar_url
              FROM users u LEFT JOIN profiles p ON p.user_id = u.id
              WHERE u.username LIKE $1 AND u.id != $2 AND u.is_active = TRUE
+               AND COALESCE(p.allow_messages_from,'everyone') <> 'nobody'
+               AND (COALESCE(p.allow_messages_from,'everyone') <> 'members' OR EXISTS (
+                 SELECT 1 FROM conversation_members mine
+                 JOIN conversation_members theirs ON theirs.conversation_id=mine.conversation_id
+                 WHERE mine.user_id=$2 AND theirs.user_id=u.id
+               ))
              ORDER BY u.username LIMIT 20`,
             [`%${query}%`, req.user.id]
         );
@@ -53,9 +59,16 @@ router.post("/private", async (req, res, next) => {
         await client.query("BEGIN");
 
         const userCheck = await client.query(
-            `SELECT id FROM users
-             WHERE id = $1 AND is_active = TRUE`,
-            [otherUserId]
+            `SELECT u.id FROM users u LEFT JOIN profiles p ON p.user_id=u.id
+             WHERE u.id=$1 AND u.is_active=TRUE
+               AND COALESCE(p.allow_messages_from,'everyone') <> 'nobody'
+               AND (COALESCE(p.allow_messages_from,'everyone') <> 'members' OR EXISTS (
+                 SELECT 1 FROM conversation_members mine
+                 WHERE mine.user_id=$2 AND mine.conversation_id IN (
+                   SELECT theirs.conversation_id FROM conversation_members theirs WHERE theirs.user_id=u.id
+                 )
+               ))`,
+            [otherUserId, req.user.id]
         );
 
         if (!userCheck.rows.length) {
@@ -161,10 +174,15 @@ router.post("/groups", async (req, res, next) => {
 
         if (members.length) {
             const users = await client.query(
-                `SELECT id FROM users
-                 WHERE id = ANY($1::bigint[])
-                 AND is_active = TRUE`,
-                [members]
+                `SELECT u.id FROM users u LEFT JOIN profiles p ON p.user_id=u.id
+                 WHERE u.id = ANY($1::bigint[]) AND u.is_active = TRUE
+                   AND COALESCE(p.allow_messages_from,'everyone') <> 'nobody'
+                   AND (COALESCE(p.allow_messages_from,'everyone') <> 'members' OR EXISTS (
+                     SELECT 1 FROM conversation_members mine
+                     JOIN conversation_members theirs ON theirs.conversation_id=mine.conversation_id
+                     WHERE mine.user_id=$2 AND theirs.user_id=u.id
+                   ))`,
+                [members, req.user.id]
             );
 
             if (users.rows.length !== members.length) {
@@ -255,14 +273,18 @@ router.post("/groups/:id/members", async (req, res, next) => {
         }
 
         const result = await pool.query(
-            `INSERT INTO conversation_members
-             (conversation_id, user_id)
-             SELECT $1, id
-             FROM users
-             WHERE id = $2 AND is_active = TRUE
-             ON CONFLICT DO NOTHING
-             RETURNING user_id`,
-            [conversationId, memberId]
+            `INSERT INTO conversation_members (conversation_id, user_id)
+             SELECT $1, u.id
+             FROM users u LEFT JOIN profiles p ON p.user_id=u.id
+             WHERE u.id=$2 AND u.is_active=TRUE
+               AND COALESCE(p.allow_messages_from,'everyone') <> 'nobody'
+               AND (COALESCE(p.allow_messages_from,'everyone') <> 'members' OR EXISTS (
+                 SELECT 1 FROM conversation_members mine
+                 JOIN conversation_members theirs ON theirs.conversation_id=mine.conversation_id
+                 WHERE mine.user_id=$3 AND theirs.user_id=u.id
+               ))
+             ON CONFLICT DO NOTHING RETURNING user_id`,
+            [conversationId, memberId, req.user.id]
         );
 
         const exists = await pool.query(
@@ -303,7 +325,9 @@ router.get("/conversations", async (req, res, next) => {
                 (SELECT u.role FROM conversation_members other_member JOIN users u ON u.id = other_member.user_id WHERE other_member.conversation_id = c.id AND other_member.user_id != $1 LIMIT 1) AS other_role,
                 (SELECT u.is_platform_owner FROM conversation_members other_member JOIN users u ON u.id = other_member.user_id WHERE other_member.conversation_id = c.id AND other_member.user_id != $1 LIMIT 1) AS other_is_founder,
                 (
-                    SELECT m.content
+                    SELECT CASE WHEN m.deleted_at IS NOT NULL THEN 'Message deleted'
+                                WHEN m.attachment_name IS NOT NULL AND COALESCE(m.content,'') = '' THEN 'Attachment: ' || m.attachment_name
+                                ELSE m.content END
                     FROM messages m
                     WHERE m.conversation_id = c.id
                     ORDER BY m.id DESC
@@ -386,7 +410,7 @@ router.get("/:id/messages", async (req, res, next) => {
 
         const result = await pool.query(
             `SELECT m.id, m.conversation_id, m.sender_id, m.reply_to_id,
-                    m.content, m.message_type, m.created_at,
+                    m.content, m.message_type, m.created_at, m.edited_at, m.deleted_at, m.attachment_name, m.attachment_mime, m.attachment_size, m.attachment_data,
                     u.username AS sender_username, u.role AS sender_role, u.is_platform_owner AS sender_is_founder, p.avatar_url AS sender_avatar_url,
                     r.content AS reply_content, ru.username AS reply_sender_username,
                     ARRAY(

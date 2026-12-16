@@ -33,6 +33,7 @@ function switchAuthTab(tab) {
         button.classList.toggle("active", button.dataset.authTab === tab);
     });
     showAuthMessage("");
+    const otp = $("loginOtp"); if (otp) { otp.value = ""; otp.hidden = true; otp.required = false; $("loginOtpLabel").hidden = true; }
 }
 
 function openAuth(tab = "login") {
@@ -227,10 +228,18 @@ loginForm.addEventListener("submit", async event => {
     button.textContent = "AUTHENTICATING...";
     showAuthMessage("Connecting to identity server...");
     try {
-        await apiRequest("/api/auth/login", {
+        const result = await apiRequest("/api/auth/login", {
             method: "POST",
-            body: JSON.stringify({ identity: formData.get("identity"), password: formData.get("password") })
+            body: JSON.stringify({ identity: formData.get("identity"), password: formData.get("password"), otp: formData.get("otp"), recoveryCode: formData.get("otp") })
         });
+        if (result.twoFactorRequired) {
+            $("loginOtpLabel").hidden = false;
+            $("loginOtp").hidden = false;
+            $("loginOtp").required = true;
+            $("loginOtp").focus();
+            showAuthMessage("Password accepted. Enter your authenticator code or one-time recovery code.");
+            return;
+        }
         showAuthMessage("Login successful. Loading your profile...");
         window.location.replace("/");
     } catch (error) {

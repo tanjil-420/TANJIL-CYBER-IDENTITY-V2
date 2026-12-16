@@ -8,3 +8,11 @@
 .security-eyebrow{font-size:.64rem;letter-spacing:.2em;color:var(--cyan);font-weight:900}.security-card h1{margin:7px 0 10px;font-size:clamp(1.8rem,5vw,2.5rem);letter-spacing:.06em}.security-card h1 span{color:var(--cyan)}.security-intro,.security-card section p{color:var(--muted);font-size:.86rem;line-height:1.7}
 .security-status{margin:20px 0;padding:12px 14px;border:1px solid var(--border);border-radius:11px;background:#67e8f90c;color:var(--cyan);font-size:.8rem}.security-status.error{border-color:#fb718566;background:#fb718511;color:#fda4af}.security-card section{padding:18px 0;border-top:1px solid var(--border)}.security-card h2{font-size:1rem;margin-bottom:7px}.security-card label{display:block;margin:12px 0 6px;color:var(--muted);font-size:.74rem;font-weight:800}.security-card input{width:100%;padding:12px 13px;border:1px solid var(--border);border-radius:10px;background:#070d17;color:var(--text);outline:none}.security-card input:focus{border-color:var(--cyan);box-shadow:var(--glow)}.security-card form button{width:100%;margin-top:14px}.security-back{display:inline-block;margin-top:15px;color:var(--muted);font-size:.8rem}
 @media(max-width:480px){.security-header nav{gap:12px;font-size:.72rem}.security-card{border-radius:18px}}
+
+#twoFactorPanel img{display:block;margin:14px auto;background:#fff;padding:10px;border-radius:12px;max-width:100%;height:auto}
+#twoFactorSecret{display:block;padding:12px;background:#070d17;border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;color:var(--cyan);letter-spacing:.08em}
+#recoveryCodes pre{white-space:pre-wrap;padding:14px;border:1px dashed var(--cyan);border-radius:12px;background:#67e8f90b;color:var(--text);font:700 .85rem/1.9 ui-monospace,monospace}
+#twoFactorPanel button{margin-top:12px}
+.privacy-choice select{width:100%;padding:12px 13px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text)}
+
+.security-activity-list{list-style:none;display:grid;gap:8px;padding:0;margin-top:12px}.security-activity-list li{padding:10px 12px;background:#67e8f909;border:1px solid var(--border);border-radius:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.security-activity-list small{color:var(--muted)}

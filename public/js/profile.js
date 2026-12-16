@@ -142,6 +142,8 @@ async function loadProfile() {
         $("customSkills").value = (Array.isArray(profile.skills) ? profile.skills : []).filter(skill => !knownSkills.has(skill)).join(", ");
 
         $("isPublic").checked = profile.isPublic !== false;
+        $("showOnlineStatus").checked = profile.showOnlineStatus !== false;
+        $("allowMessagesFrom").value = profile.allowMessagesFrom || "everyone";
 
         updatePreview();
 
@@ -322,7 +324,9 @@ profileForm.addEventListener("submit", async event => {
                 whatsapp: validateOptionalUrl("whatsapp")
             },
 
-            isPublic: $("isPublic").checked
+            isPublic: $("isPublic").checked,
+            showOnlineStatus: $("showOnlineStatus").checked,
+            allowMessagesFrom: $("allowMessagesFrom").value
         };
 
         const data = await profileRequest("/api/profile/me", {

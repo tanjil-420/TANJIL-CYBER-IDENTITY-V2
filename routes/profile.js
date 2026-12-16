@@ -40,7 +40,10 @@ function normalizeProfile(row) {
         skills: Array.isArray(row.skills) ? row.skills : [],
         rankTitle: row.rank_title || "BEGINNER",
         isPublic: row.is_public !== false,
-        theme: row.theme || "cyberpunk"
+        theme: row.theme || "cyberpunk",
+        showOnlineStatus: row.show_online_status !== false,
+        allowMessagesFrom: row.allow_messages_from || "everyone",
+        bannerUrl: row.banner_url || ""
     };
 }
 
@@ -52,7 +55,7 @@ router.get("/me", requireAuth, async (req, res, next) => {
                     p.display_name, p.bio, p.age, p.education,
                     p.location, p.status, p.phone, p.public_email,
                     p.public_phone, p.links, p.skills, p.avatar_url,
-                    p.theme, p.rank_title, p.is_public
+                    p.theme, p.rank_title, p.is_public, p.show_online_status, p.allow_messages_from, p.banner_url
              FROM users u
              JOIN profiles p ON p.user_id = u.id
              WHERE u.id = $1`,
@@ -103,7 +106,12 @@ async function updateMyProfile(req, res, next) {
                 ? req.body.skills.split(/[\n,]/)
                 : [];
         const skills = [...new Set(skillsInput.map(value => clean(value, 50)).filter(Boolean))].slice(0, 30);
-        const isPublic = typeof req.body.isPublic === "boolean" ? req.body.isPublic : true;
+        const isPublic = typeof req.body.isPublic === "boolean" ? req.body.isPublic : null;
+        const showOnlineStatus = typeof req.body.showOnlineStatus === "boolean" ? req.body.showOnlineStatus : null;
+        if (req.body.allowMessagesFrom !== undefined && !["everyone", "members", "nobody"].includes(req.body.allowMessagesFrom)) {
+            throw new Error("Invalid message privacy setting.");
+        }
+        const allowMessagesFrom = req.body.allowMessagesFrom === undefined ? null : req.body.allowMessagesFrom;
 
         const result = await pool.query(
             `UPDATE profiles
@@ -117,12 +125,14 @@ async function updateMyProfile(req, res, next) {
                  links = $8::jsonb,
                  avatar_url = NULLIF($9, ''),
                  skills = $10::jsonb,
-                 is_public = $11,
+                 is_public = COALESCE($11, is_public),
+                 show_online_status = COALESCE($12, show_online_status),
+                 allow_messages_from = COALESCE($13, allow_messages_from),
                  updated_at = NOW()
-             WHERE user_id = $12
+             WHERE user_id = $14
              RETURNING *`,
             [displayName, bio, location, education, status, age, phone,
-                JSON.stringify(links), avatarUrl, JSON.stringify(skills), isPublic, req.user.id]
+                JSON.stringify(links), avatarUrl, JSON.stringify(skills), isPublic, showOnlineStatus, allowMessagesFrom, req.user.id]
         );
 
         if (!result.rows.length) return res.status(404).json({ error: "Profile not found." });

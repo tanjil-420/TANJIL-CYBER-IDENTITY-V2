@@ -19,6 +19,7 @@
       <a href="/skill-test.html">7-DAY EVENT</a>
       <a href="/leaderboard.html">LEADERBOARD</a>
       <a href="/notifications.html">ALERTS</a>
+      <a href="/account-security.html">SECURITY</a>
     </nav>
     <div class="messenger-top-actions">
       <span class="connection-status disconnected" id="connectionStatus"><i class="status-dot"></i><span id="connectionText">CONNECTING</span></span>
@@ -48,6 +49,7 @@
           <a href="/dashboard.html" title="Dashboard">DASHBOARD</a>
           <a href="/skill-test.html" title="Skill Test">EVENT</a>
           <a href="/notifications.html" title="Notifications">ALERTS</a>
+          <a href="/account-security.html" title="Account security">SECURITY</a>
         </nav>
       </footer>
     </aside>
@@ -70,7 +72,10 @@
         <div class="message-container" id="messageContainer"><div class="message-loading">Select a conversation</div></div>
         <div class="typing-indicator" id="typingIndicator" hidden></div>
         <div class="reply-composer-preview" id="replyComposerPreview" hidden></div>
+        <div class="attachment-preview" id="attachmentPreview" hidden></div>
         <form class="message-composer" id="messageForm">
+          <input id="messageAttachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,audio/webm,audio/ogg,audio/mpeg,text/plain" hidden>
+          <button id="attachMessageButton" type="button" title="Attach image, audio or file" aria-label="Attach file">＋</button>
           <textarea id="messageInput" rows="1" maxlength="4000" placeholder="Write a message..." aria-label="Message"></textarea>
           <button id="sendMessageButton" type="submit" title="Send message">➤</button>
         </form>

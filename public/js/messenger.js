@@ -1,8 +1,8 @@
-/* TANJIL.EXE — MESSENGER V2.3 */
+/* TANJIL.EXE — MESSENGER V2.6 */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const state = { user: null, socket: null, conversations: [], activeId: null, activeConversation: null, messages: [], tab: 'all', searchTimer: null, toastTimer: null, replyTo: null, onlineUsers: new Set(), typingUsers: new Map(), remoteTypingTimers: new Map(), localTypingTimer: null, lastTypingAt: 0 };
+  const state = { user: null, socket: null, conversations: [], activeId: null, activeConversation: null, messages: [], tab: 'all', searchTimer: null, toastTimer: null, replyTo: null, pendingAttachment: null, onlineUsers: new Set(), typingUsers: new Map(), remoteTypingTimers: new Map(), localTypingTimer: null, lastTypingAt: 0 };
   const REACTION_EMOJIS = ['👍', '❤️', '😂', '🎉', '🔥', '👏'];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const sameId = (a,b) => String(a) === String(b);
@@ -35,7 +35,7 @@
     return { ...c, id: c.id, type: c.type, name: c.name || c.other_username || (c.type === 'group' ? 'Group chat' : 'Private chat'), lastMessage: c.last_message || '', unreadCount: Number(c.unread_count || 0) };
   }
   function normalizeMessage(m) {
-    return { ...m, conversationId: m.conversation_id, senderId: m.sender_id, senderUsername: m.sender_username || 'User', senderRole: m.sender_role || 'user', senderIsFounder: m.sender_is_founder === true, senderAvatarUrl: m.sender_avatar_url || '', createdAt: m.created_at, content: m.content || '', replyToId: m.reply_to_id, replyContent: m.reply_content || '', replySenderUsername: m.reply_sender_username || '', reactions: Array.isArray(m.reactions) ? m.reactions : [], readBy: Array.isArray(m.read_by) ? m.read_by.map(String) : [] };
+    return { ...m, conversationId: m.conversation_id, senderId: m.sender_id, senderUsername: m.sender_username || 'User', senderRole: m.sender_role || 'user', senderIsFounder: m.sender_is_founder === true, senderAvatarUrl: m.sender_avatar_url || '', createdAt: m.created_at, content: m.content || '', replyToId: m.reply_to_id, replyContent: m.reply_content || '', replySenderUsername: m.reply_sender_username || '', reactions: Array.isArray(m.reactions) ? m.reactions : [], readBy: Array.isArray(m.read_by) ? m.read_by.map(String) : [], editedAt: m.edited_at || null, deletedAt: m.deleted_at || null, attachmentData: m.attachment_data || null, attachmentName: m.attachment_name || '', attachmentMime: m.attachment_mime || '' };
   }
 
   async function loadCurrentUser() {
@@ -73,10 +73,18 @@
       const ownerMark = m.senderIsFounder ? '<span class="owner-message-badge">✦ PLATFORM FOUNDER</span>' : '';
       const quote = m.replyToId && m.replyContent ? `<div class="reply-quote"><strong>${esc(m.replySenderUsername || 'Message')}</strong><span>${esc(m.replyContent)}</span></div>` : '';
       const avatar = avatarMarkup(own ? state.user?.avatarUrl : m.senderAvatarUrl, own ? state.user?.username : m.senderUsername, 'message-avatar');
-      const reactions = m.reactions.map(reaction => `<button type="button" class="reaction-chip ${reaction.reacted ? 'reacted' : ''}" data-react-message="${esc(m.id)}" data-emoji="${esc(reaction.emoji)}" aria-label="${esc(reaction.emoji)} reaction, ${Number(reaction.count)} total">${esc(reaction.emoji)} <span>${Number(reaction.count)}</span></button>`).join('');
-      const seen = own && m.readBy.length ? `<span class="seen-status" aria-label="Seen by ${m.readBy.length} member(s)">SEEN${m.readBy.length > 1 ? ` · ${m.readBy.length}` : ''}</span>` : '';
+      const reactions = m.reactions.map(reaction => `<button type="button" class="reaction-chip ${reaction.reacted ? 'reacted' : ''}" data-react-message="${esc(m.id)}" data-emoji="${esc(reaction.emoji)}">${esc(reaction.emoji)} <span>${Number(reaction.count)}</span></button>`).join('');
+      const seen = own && m.readBy.length ? `<span class="seen-status">SEEN${m.readBy.length > 1 ? ` · ${m.readBy.length}` : ''}</span>` : '';
       const quickReactions = REACTION_EMOJIS.map(emoji => `<button type="button" class="quick-reaction" data-react-message="${esc(m.id)}" data-emoji="${emoji}" aria-label="React with ${emoji}">${emoji}</button>`).join('');
-      return `<div class="message-row ${own ? 'own-message' : ''}" data-message-row="${esc(m.id)}">${avatar}<div class="message-bubble-wrap"><button class="message-reply-button" type="button" data-reply-id="${esc(m.id)}" title="Reply to this message" aria-label="Reply to this message">↶</button><div class="message-bubble">${ownerMark}${!own ? `<strong class="message-sender-name">${esc(m.senderUsername)}</strong>` : ''}${quote}<div class="message-content">${esc(m.content)}</div><div class="message-reactions">${reactions}</div><div class="message-actions">${quickReactions}</div><span class="message-meta">${esc(formatTime(m.createdAt))}${seen}</span></div></div></div>`;
+      let attachment = '';
+      if (!m.deletedAt && m.attachmentData) {
+        if (m.attachmentMime.startsWith('image/')) attachment = `<a class="message-attachment-image" href="${esc(m.attachmentData)}" target="_blank" rel="noopener"><img src="${esc(m.attachmentData)}" alt="${esc(m.attachmentName)}" loading="lazy"></a>`;
+        else if (m.attachmentMime.startsWith('audio/')) attachment = `<audio class="message-audio" controls preload="none" src="${esc(m.attachmentData)}"></audio>`;
+        else attachment = `<a class="message-file-link" href="${esc(m.attachmentData)}" download="${esc(m.attachmentName)}">↧ ${esc(m.attachmentName || 'Download attachment')}</a>`;
+      }
+      const deleted = Boolean(m.deletedAt);
+      const editDelete = own && !deleted ? `<button type="button" class="message-manage" data-edit-id="${esc(m.id)}">EDIT</button><button type="button" class="message-manage danger" data-delete-id="${esc(m.id)}">DELETE</button>` : '';
+      return `<div class="message-row ${own ? 'own-message' : ''}" data-message-row="${esc(m.id)}">${avatar}<div class="message-bubble-wrap"><div class="message-hover-tools"><button class="message-reply-button" type="button" data-reply-id="${esc(m.id)}" title="Reply">↶</button>${editDelete}</div><div class="message-bubble">${ownerMark}${!own ? `<strong class="message-sender-name">${esc(m.senderUsername)}</strong>` : ''}${quote}<div class="message-content ${deleted ? 'is-deleted' : ''}">${esc(m.content)}</div>${attachment}<div class="message-reactions">${reactions}</div>${deleted ? '' : `<div class="message-actions">${quickReactions}</div>`}<span class="message-meta">${esc(formatTime(m.createdAt))}${m.editedAt && !deleted ? ' · EDITED' : ''}${seen}</span></div></div></div>`;
     }).join('');
     box.scrollTop = box.scrollHeight;
   }
@@ -207,6 +215,14 @@
       const message = state.messages.find(item => sameId(item.id, update.messageId));
       if (message) { message.reactions = update.reactions || []; renderMessages(); }
     });
+    state.socket.on('chat:message:edited', update => {
+      const message = state.messages.find(item => sameId(item.id, update.id));
+      if (message) { message.content = update.content; message.editedAt = update.edited_at; renderMessages(); }
+    });
+    state.socket.on('chat:message:deleted', update => {
+      const message = state.messages.find(item => sameId(item.id, update.id));
+      if (message) { message.content = 'This message was deleted.'; message.deletedAt = update.deleted_at; message.attachmentData = null; message.reactions = []; renderMessages(); }
+    });
   }
 
   function renderTypingIndicator() {
@@ -255,13 +271,13 @@
   async function sendMessage(event) {
     event.preventDefault();
     const input = $('messageInput'); const content = input.value.trim();
-    if (!content || !state.activeId) return;
+    if ((!content && !state.pendingAttachment) || !state.activeId) return;
     if (!state.socket?.connected) return notify('Not connected. Please wait and try again.');
     $('sendMessageButton').disabled = true;
-    state.socket.emit('chat:send', { conversationId: state.activeId, content, replyToId: state.replyTo?.id || null }, response => {
+    state.socket.emit('chat:send', { conversationId: state.activeId, content, attachment: state.pendingAttachment, replyToId: state.replyTo?.id || null }, response => {
       $('sendMessageButton').disabled = false;
       if (!response?.success) return notify(response?.message || response?.error || 'Message could not be sent.');
-      input.value = ''; input.style.height = 'auto'; clearReply();
+      input.value = ''; input.style.height = 'auto'; state.pendingAttachment = null; $('attachmentPreview').hidden = true; $('attachmentPreview').textContent = ''; $('messageAttachment').value = ''; clearReply();
       const message = normalizeMessage(response.message);
       if (!state.messages.some(m => sameId(m.id,message.id))) { state.messages.push(message); renderMessages(); }
       loadConversations().catch(() => {});
@@ -289,7 +305,40 @@
     $('mobileBackButton').addEventListener('click', () => { $('chatMain').classList.remove('mobile-active'); $('chatSidebar').classList.remove('mobile-hidden'); });
     $('chatInfoButton').addEventListener('click', () => { if (!state.activeId) return; $('chatInfoPanel').classList.toggle('mobile-open'); loadConversationInfo(state.activeId); });
     $('closeInfoPanel').addEventListener('click', () => $('chatInfoPanel').classList.remove('mobile-open'));
+    $('attachMessageButton').addEventListener('click', () => $('messageAttachment').click());
+    $('messageAttachment').addEventListener('change', async event => {
+      const file = event.target.files?.[0]; if (!file) return;
+      const allowed = ['image/jpeg','image/png','image/webp','image/gif','application/pdf','audio/webm','audio/ogg','audio/mpeg','text/plain'];
+      if (!allowed.includes(file.type)) { notify('Unsupported file type.'); event.target.value=''; return; }
+      if (file.size > 450 * 1024) { notify('Attachments must be 450 KB or smaller.'); event.target.value=''; return; }
+      try {
+        const dataUrl = await new Promise((resolve,reject) => { const reader = new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(new Error('File could not be read.')); reader.readAsDataURL(file); });
+        state.pendingAttachment = { name:file.name, mime:file.type, dataUrl };
+        $('attachmentPreview').hidden = false;
+        $('attachmentPreview').textContent = `ATTACHED · ${file.name} (${Math.ceil(file.size/1024)} KB) — click + to replace`;
+      } catch (error) { notify(error.message); }
+    });
     $('messageContainer').addEventListener('click', event => {
+      const editButton = event.target.closest('[data-edit-id]');
+      if (editButton) {
+        const message = state.messages.find(item => sameId(item.id,editButton.dataset.editId));
+        if (!message) return;
+        const next = window.prompt('Edit message (15-minute edit window):', message.content);
+        if (next === null || !next.trim()) return;
+        state.socket.emit('chat:edit',{conversationId:state.activeId,messageId:Number(message.id),content:next.trim()}, response => {
+          if (!response?.success) notify(response?.error || 'Message could not be edited.');
+        });
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-id]');
+      if (deleteButton) {
+        const message = state.messages.find(item => sameId(item.id,deleteButton.dataset.deleteId));
+        if (!message || !window.confirm('Delete this message for everyone in this conversation?')) return;
+        state.socket.emit('chat:delete',{conversationId:state.activeId,messageId:Number(message.id)}, response => {
+          if (!response?.success) notify(response?.error || 'Message could not be deleted.');
+        });
+        return;
+      }
       const replyButton = event.target.closest('[data-reply-id]');
       if (replyButton) { beginReply(replyButton.dataset.replyId); return; }
       const reactionButton = event.target.closest('[data-react-message]');

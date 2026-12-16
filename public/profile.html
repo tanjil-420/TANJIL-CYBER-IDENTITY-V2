@@ -25,6 +25,7 @@
         <a href="/dashboard.html">DASHBOARD</a>
         <a href="/messenger.html">MESSENGER</a>
         <a href="/skill-test.html">7-DAY EVENT</a>
+        <a href="/account-security.html">ACCOUNT SECURITY</a>
     </nav>
 
 </header>
@@ -268,6 +269,14 @@
 
                     <input type="checkbox" id="isPublic" checked>
                 </label>
+                <label class="setting-row">
+                    <span><strong>ONLINE STATUS</strong><small>Let conversation contacts see when you are online.</small></span>
+                    <input type="checkbox" id="showOnlineStatus" checked>
+                </label>
+                <div class="profile-field full-field privacy-choice">
+                    <label for="allowMessagesFrom">WHO CAN START A CHAT WITH YOU?</label>
+                    <select id="allowMessagesFrom"><option value="everyone">Everyone</option><option value="members">People you have already chatted with</option><option value="nobody">Nobody (existing chats remain available)</option></select>
+                </div>
 
             </div>
 

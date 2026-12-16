@@ -24,6 +24,28 @@
       <section id="resendPanel"><h2>Resend verification</h2><form id="resendForm"><label for="resendEmail">Account email</label><input id="resendEmail" type="email" required autocomplete="email" placeholder="you@example.com"><button class="btn-primary" type="submit">SEND VERIFICATION LINK</button></form></section>
       <section id="requestPanel"><h2>Forgot your password?</h2><form id="requestForm"><label for="resetEmail">Account email</label><input id="resetEmail" type="email" required autocomplete="email" placeholder="you@example.com"><button class="btn-secondary" type="submit">SEND RESET LINK</button></form></section>
       <section id="completePanel" hidden><h2>Choose a new password</h2><form id="completeForm"><label for="newPassword">New password</label><input id="newPassword" type="password" minlength="6" maxlength="72" required autocomplete="new-password"><label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" minlength="6" maxlength="72" required autocomplete="new-password"><button class="btn-primary" type="submit">UPDATE PASSWORD</button></form></section>
+
+      <section id="twoFactorPanel" hidden>
+        <h2>Two-step verification</h2>
+        <p>Protect sign-in with an authenticator app. Recovery codes are shown once—store them somewhere private.</p>
+        <div id="twoFactorStatus" class="security-status">Checking your account…</div>
+        <label for="twoFactorCurrentPassword">Confirm current password to begin setup</label>
+        <input id="twoFactorCurrentPassword" type="password" autocomplete="current-password" required>
+        <button id="startTwoFactor" class="btn-secondary" type="button">SET UP AUTHENTICATOR</button>
+        <div id="twoFactorSetup" hidden>
+          <img id="twoFactorQr" alt="Authenticator setup QR code" width="220" height="220">
+          <label>Manual setup key</label><code id="twoFactorSecret"></code>
+          <form id="enableTwoFactor"><label for="enableTwoFactorCode">6-digit authenticator code</label><input id="enableTwoFactorCode" inputmode="numeric" maxlength="6" required><button class="btn-primary" type="submit">CONFIRM &amp; ENABLE</button></form>
+        </div>
+        <div id="recoveryCodesPanel" hidden><h3>Save your recovery codes</h3><p>Each code can be used once. This list will not be shown again.</p><pre id="recoveryCodes"></pre><button id="copyRecoveryCodes" type="button" class="btn-secondary">COPY RECOVERY CODES</button></div>
+        <form id="disableTwoFactor" hidden><label for="disableTwoFactorPassword">Current password</label><input id="disableTwoFactorPassword" type="password" autocomplete="current-password" required><label for="disableTwoFactorCode">Authenticator code</label><input id="disableTwoFactorCode" inputmode="numeric" maxlength="6" required><button class="btn-secondary" type="submit">DISABLE TWO-STEP VERIFICATION</button></form>
+      </section>
+
+      <section id="securityActivityPanel" hidden>
+        <h2>Recent account activity</h2>
+        <p>Recent security events linked to your account.</p>
+        <ul id="securityActivityList" class="security-activity-list"><li>Loading…</li></ul>
+      </section>
       <a class="security-back" href="/">← Return to TANJIL.EXE</a>
     </section>
   </main>
